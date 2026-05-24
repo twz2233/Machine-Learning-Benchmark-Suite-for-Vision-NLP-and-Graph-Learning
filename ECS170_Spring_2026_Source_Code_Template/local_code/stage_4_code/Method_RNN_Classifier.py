@@ -5,16 +5,17 @@ import copy
 import numpy as np
 import torch
 from torch import nn
-from torch.nn.utils.rnn import pack_padded_sequence
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 from torch.utils.data import DataLoader, TensorDataset
 from matplotlib import pyplot as plt
 
 
 class RecurrentSentimentNet(nn.Module):
     def __init__(self, vocab_size, cell_type='lstm', embed_dim=128, hidden_dim=128,
-                 num_layers=1, dropout=0.35, bidirectional=True):
+                 num_layers=1, dropout=0.35, bidirectional=True, pooling='last'):
         super().__init__()
         self.cell_type = cell_type.lower()
+        self.pooling = pooling
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
         rnn_dropout = dropout if num_layers > 1 else 0.0
         rnn_cls = {'rnn': nn.RNN, 'lstm': nn.LSTM, 'gru': nn.GRU}[self.cell_type]
@@ -27,9 +28,10 @@ class RecurrentSentimentNet(nn.Module):
             bidirectional=bidirectional,
         )
         direction_factor = 2 if bidirectional else 1
+        feature_factor = 2 if pooling == 'mean_max' else 1
         self.dropout = nn.Dropout(dropout)
         self.classifier = nn.Sequential(
-            nn.Linear(hidden_dim * direction_factor, hidden_dim),
+            nn.Linear(hidden_dim * direction_factor * feature_factor, hidden_dim),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(hidden_dim, 2),
@@ -45,14 +47,33 @@ class RecurrentSentimentNet(nn.Module):
                 enforce_sorted=False,
             )
             output, hidden = self.rnn(packed)
+            output, _ = pad_packed_sequence(output, batch_first=True, total_length=x.shape[1])
         else:
             output, hidden = self.rnn(embedded)
         if self.cell_type == 'lstm':
             hidden = hidden[0]
-        if self.rnn.bidirectional:
-            features = torch.cat((hidden[-2], hidden[-1]), dim=1)
+
+        if self.pooling == 'last':
+            if self.rnn.bidirectional:
+                features = torch.cat((hidden[-2], hidden[-1]), dim=1)
+            else:
+                features = hidden[-1]
         else:
-            features = hidden[-1]
+            if lengths is None:
+                mask = torch.ones(output.shape[:2], dtype=torch.bool, device=output.device)
+                denom = output.new_full((output.shape[0], 1), output.shape[1])
+            else:
+                positions = torch.arange(output.shape[1], device=output.device).unsqueeze(0)
+                mask = positions < lengths.to(output.device).unsqueeze(1)
+                denom = lengths.to(output.device).clamp(min=1).unsqueeze(1).to(output.dtype)
+            masked_output = output * mask.unsqueeze(2)
+            mean_features = masked_output.sum(dim=1) / denom
+            if self.pooling == 'mean':
+                features = mean_features
+            else:
+                min_value = torch.finfo(output.dtype).min
+                max_features = output.masked_fill(~mask.unsqueeze(2), min_value).max(dim=1).values
+                features = max_features if self.pooling == 'max' else torch.cat((mean_features, max_features), dim=1)
         return self.classifier(features)
 
 
@@ -72,6 +93,7 @@ class Method_RNN_Classifier(method):
         self.num_layers = 1
         self.dropout = 0.35
         self.bidirectional = True
+        self.pooling = 'last'
         self.weight_decay = 1e-5
         self.progress_every = 25
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -131,6 +153,7 @@ class Method_RNN_Classifier(method):
             num_layers=self.num_layers,
             dropout=self.dropout,
             bidirectional=self.bidirectional,
+            pooling=self.pooling,
         ).to(self.device)
 
         optimizer = torch.optim.AdamW(
