@@ -4,7 +4,6 @@ import sys
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.abspath(os.path.join(current_dir, '..', '..'))
-repo_root = os.path.abspath(os.path.join(project_root, '..'))
 sys.path.insert(0, project_root)
 os.chdir(current_dir)
 
@@ -33,7 +32,8 @@ def parse_args():
     parser.add_argument(
         '--cache',
         default=os.path.join(
-            repo_root,
+            project_root,
+            'data',
             'stage_4_data',
             'stage_4_data',
             'text_classification',

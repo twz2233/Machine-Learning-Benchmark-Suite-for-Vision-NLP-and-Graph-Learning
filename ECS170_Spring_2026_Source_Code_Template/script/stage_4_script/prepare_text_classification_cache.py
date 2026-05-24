@@ -79,8 +79,7 @@ def prepare_cache(data_dir, output_path, vocab_size, max_length):
 def parse_args():
     current_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.abspath(os.path.join(current_dir, '..', '..'))
-    repo_root = os.path.abspath(os.path.join(project_root, '..'))
-    data_dir = os.path.join(repo_root, 'stage_4_data', 'stage_4_data', 'text_classification')
+    data_dir = os.path.join(project_root, 'data', 'stage_4_data', 'stage_4_data', 'text_classification')
     output_path = os.path.join(data_dir, 'processed_classification_cache_len128.pkl')
 
     parser = argparse.ArgumentParser(description='Prepare IMDb text classification cache for Stage 4.')
