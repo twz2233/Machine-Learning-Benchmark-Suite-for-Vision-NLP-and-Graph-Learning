@@ -26,6 +26,9 @@ def parse_args():
     parser.add_argument('--lr', type=float, default=0.001)
     parser.add_argument('--hidden-dim', type=int, default=256)
     parser.add_argument('--embed-dim', type=int, default=128)
+    parser.add_argument('--dropout', type=float, default=0.35)
+    parser.add_argument('--num-layers', type=int, default=1)
+    parser.add_argument('--pooling', choices=['last', 'mean', 'max', 'mean_max'], default='last')
     parser.add_argument('--seed', type=int, default=2)
     parser.add_argument(
         '--cache',
@@ -51,6 +54,9 @@ def run_one_model(args, model_name):
     method_obj.learning_rate = args.lr
     method_obj.hidden_dim = args.hidden_dim
     method_obj.embed_dim = args.embed_dim
+    method_obj.dropout = args.dropout
+    method_obj.num_layers = args.num_layers
+    method_obj.pooling = args.pooling
     method_obj.history_destination_folder_path = f'../../result/stage_4_result/classification/{model_name}/'
 
     result_obj = Result_Saver('saver', '')
