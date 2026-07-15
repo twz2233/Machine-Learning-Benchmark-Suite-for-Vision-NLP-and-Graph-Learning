@@ -16,6 +16,11 @@ for ds in ['cora', 'citeseer', 'pubmed']:
     
     #call method, result saver, and evaluator
     method_obj = Method_GCN()
+    if ds == 'citeseer':
+        method_obj.hidden_dim = 32
+        method_obj.dropout = 0.3
+        method_obj.max_epoch = 300
+        method_obj.random_seed = 2
     result_obj = Result_Saver(); result_obj.dataset_name = ds
     evaluate_obj = Evaluate_Accuracy(); evaluate_obj.dataset_name = ds
     

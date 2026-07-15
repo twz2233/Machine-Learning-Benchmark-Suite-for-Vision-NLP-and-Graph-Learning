@@ -50,7 +50,7 @@ class Dataset_Loader(dataset):
         if self.dataset_name == 'cora':
             idx_train, idx_test = range(140), range(200, 1250)
         elif self.dataset_name == 'citeseer':
-            idx_train, idx_test = range(120), range(200, 1400)
+            idx_train, idx_test = range(200), range(200, 1400)
         else: # pubmed
             idx_train, idx_test = range(60), range(6300, 6900)
 

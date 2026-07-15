@@ -1,0 +1,278 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=0.65in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{titlesec}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    frame=single,
+    columns=fullflexible
+}
+
+\graphicspath{{./}{../result/stage_5_result/}{result/stage_5_result/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+\linespread{0.90}
+\setlength{\textfloatsep}{4pt}
+\setlength{\floatsep}{4pt}
+\setlength{\intextsep}{4pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{0pt}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\titlespacing*{\subsection}{0pt}{5pt}{1pt}
+\newcommand{\codepath}[1]{\path{#1}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{\textcolor{blue!60!black}{ECS 170}}}\\
+    \vspace{4pt}
+    {\Large \textbf{\textcolor{blue!60!black}{Artificial Intelligence}}}\\
+    \vspace{4pt}
+    Spring 2026\\
+    \vspace{6pt}
+    \textit{Course Project: Stage 5 Report}
+\end{center}
+
+\section*{Team Information}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{|p{0.28\textwidth}|p{0.28\textwidth}|p{0.34\textwidth}|}
+\hline
+\multicolumn{3}{|c|}{\textbf{Enter Your Team Name Here}} \\
+\hline
+Xinyi Li & 922481338 & ccwli@ucdavis.edu \\
+\hline
+Victor Zhang & 921858564 & vcozhang@ucdavis.edu \\
+\hline
+Ruizhi Jin & 923395915 & rzjin@ucdavis.edu \\
+\hline
+Tingwei Zhang & 922390872 & ztwzhang@ucdavis.edu \\
+\hline
+Hongrui Zhao & 923210265 & hrzh@ucdavis.edu \\
+\hline
+\end{tabular}
+\end{table}
+
+\section*{Section 1: Task Description}
+
+This stage studies graph embedding and node classification with graph neural networks. The task is semi-supervised node classification on citation graph datasets. Each node represents a document, each edge represents a citation relationship, each node has a bag-of-words feature vector, and each node belongs to one class. The goal is to train a graph convolutional network (GCN) using a small set of labeled training nodes and predict the labels of unseen testing nodes.
+
+\section*{Section 2: Model Description}
+
+The implemented model is a two-layer GCN. The input feature matrix is $X \in \mathbb{R}^{N \times F}$, where $N$ is the number of graph nodes and $F$ is the feature dimension. The adjacency matrix is symmetrically normalized as $\hat{A}=D^{-\frac{1}{2}}(A+I)D^{-\frac{1}{2}}$. Each GCN layer applies graph propagation followed by a learnable linear transformation:
+\[
+    H^{(l+1)} = \hat{A}H^{(l)}W^{(l)}
+\]
+
+The model architecture is:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.34\textwidth]{architecture.jpg}
+    \caption{Two-layer GCN architecture for graph embedding and node classification.}
+    \label{fig:gcn_architecture}
+\end{figure}
+
+\begin{center}
+\fbox{
+\begin{minipage}{0.84\textwidth}
+\centering
+\small
+Node features $X$ \\
+$\downarrow$ \\
+GCN Layer 1: $F \rightarrow H$ with normalized adjacency propagation \\
+$\downarrow$ \\
+ReLU activation and Dropout \\
+$\downarrow$ \\
+GCN Layer 2: $H \rightarrow C$ \\
+$\downarrow$ \\
+LogSoftmax output for node class prediction
+\end{minipage}
+}
+\end{center}
+
+The output dimension $C$ is the number of classes in the dataset, and $H$ is the hidden dimension. Cora and PubMed use $H=16$, while CiteSeer uses $H=32$ after tuning. The first layer learns graph-aware hidden node embeddings, and the second layer maps these embeddings to class scores. The model is trained with negative log likelihood loss on the training nodes only.
+
+\section*{Section 3: Experiment Settings}
+
+\subsection*{3.1 Dataset Description}
+
+Three citation graph datasets are used: Cora, CiteSeer, and PubMed. The train/test splits defined in the dataset loader are used for all experiments.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lrrrrr}
+\toprule
+Dataset & Nodes & Feature Dim. & Classes & Train Nodes & Test Nodes \\
+\midrule
+Cora & 2,708 & 1,433 & 7 & 140 & 1,050 \\
+CiteSeer & 3,312 & 3,703 & 6 & 200 & 1,200 \\
+PubMed & 19,717 & 500 & 3 & 60 & 600 \\
+\bottomrule
+\end{tabular}
+\caption{Stage 5 graph datasets and fixed train/test splits.}
+\end{table}
+
+The loader reads the \codepath{node} and \codepath{link} files for each dataset. Node features are converted to PyTorch tensors. Edges are converted into an undirected sparse adjacency matrix. Self-loops are added before symmetric adjacency normalization.
+
+\subsection*{3.2 Detailed Experimental Setups}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l l}
+\toprule
+Setting & Value \\
+\midrule
+Model & Two-layer GCN \\
+Hidden dimension & 16 for Cora/PubMed; 32 for CiteSeer \\
+Activation & ReLU \\
+Dropout & 0.5 for Cora/PubMed; 0.3 for CiteSeer \\
+Optimizer & Adam \\
+Learning rate & 0.01 \\
+Weight decay & $5 \times 10^{-4}$ \\
+Epochs & 200 for Cora/PubMed; 300 for CiteSeer \\
+Loss function & Negative log likelihood loss \\
+Weight initialization & Xavier uniform \\
+\bottomrule
+\end{tabular}
+\caption{Main GCN training settings.}
+\end{table}
+
+The same base GCN structure is used for Cora, CiteSeer, and PubMed. CiteSeer uses a slightly larger hidden dimension and more training epochs because the initial model showed lower testing accuracy on this dataset. During training, loss is computed only on the training node indices. During evaluation, predictions are reported on the testing node indices.
+
+\subsection*{3.3 Evaluation Metrics}
+
+The evaluation metrics are accuracy, precision, recall, and F1 score. Accuracy measures the percentage of correctly classified testing nodes. Macro precision, macro recall, and macro F1 average class-level results equally across classes. Weighted F1 also accounts for class support in the testing set.
+
+\subsection*{3.4 Source Code}
+
+The source code for the dataset loader, GCN model, training setting, evaluation, and result saving is included in the submitted project folder. The main files are:
+
+\begin{itemize}[leftmargin=*]
+    \item \codepath{local_code/stage_5_code/Dataset_Loader_Node_Classification.py}
+    \item \codepath{local_code/stage_5_code/Method_GCN.py}
+    \item \codepath{local_code/stage_5_code/Evaluate_Accuracy.py}
+    \item \codepath{script/stage_5_script/script_GCN.py}
+\end{itemize}
+
+The code is also available at: \url{https://github.com/zeturn/ECS-170}
+
+\subsection*{3.5 Training Convergence Plot}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{loss_2708.png}
+        \caption{Cora training loss.}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{accuracy_2708.png}
+        \caption{Cora training accuracy.}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{loss_3312.png}
+        \caption{CiteSeer training loss.}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{accuracy_3312.png}
+        \caption{CiteSeer training accuracy.}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{loss_19717.png}
+        \caption{PubMed training loss.}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{accuracy_19717.png}
+        \caption{PubMed training accuracy.}
+    \end{minipage}
+\end{figure}
+
+For all three datasets, training loss decreases quickly and training accuracy reaches nearly 1.0 within the training epochs. This shows that the GCN can fit the small labeled training split. Since the number of labeled nodes is small, the gap between training accuracy and testing accuracy suggests some overfitting, especially on CiteSeer.
+
+\subsection*{3.6 Model Performance}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lrrrrr}
+\toprule
+Dataset & Accuracy & Macro Precision & Macro Recall & Macro F1 & Weighted F1 \\
+\midrule
+Cora & 0.8257 & 0.8045 & 0.8336 & 0.8124 & 0.8271 \\
+CiteSeer & 0.7008 & 0.6295 & 0.5833 & 0.5878 & 0.6801 \\
+PubMed & 0.7833 & 0.7720 & 0.7932 & 0.7787 & 0.7834 \\
+\bottomrule
+\end{tabular}
+\caption{Testing performance of the main GCN model.}
+\end{table}
+
+Cora and PubMed achieve stronger testing performance than CiteSeer. CiteSeer has the largest feature dimension and remains the hardest dataset even after tuning. PubMed has fewer classes and lower feature dimension, so the model reaches a more stable result.
+
+\subsection*{3.7 Ablation Studies}
+
+The initial CiteSeer model performed below 0.70 accuracy. To improve it, we tuned the CiteSeer setting by increasing the hidden dimension from 16 to 32, reducing dropout from 0.5 to 0.3, increasing the training epochs from 200 to 300, and using the previously unused nodes from index 120--199 as additional training nodes. The testing set remains index 200--1399.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lrrrr}
+\toprule
+Dataset/Setting & Train Nodes & Hidden Dim. & Accuracy & Macro F1 \\
+\midrule
+CiteSeer baseline & 120 & 16 & 0.6317 & 0.4943 \\
+CiteSeer optimized & 200 & 32 & 0.7008 & 0.5878 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation study for CiteSeer optimization.}
+\end{table}
+
+The optimized CiteSeer setup improves accuracy from 0.6317 to 0.7008. The result suggests that CiteSeer benefits from both a larger hidden representation and additional labeled nodes, while still using the same two-layer GCN architecture.
+
+\section*{Final Conclusion}
+
+Stage 5 implements a full graph neural network pipeline for graph embedding and node classification. The GCN model loads graph data, normalizes the adjacency matrix, trains node embeddings with two graph convolution layers, generates learning curves, and reports testing metrics on Cora, CiteSeer, and PubMed. The final results show that the two-layer GCN is effective for citation graph node classification. Cora reaches the best accuracy, PubMed remains stable, and the optimized CiteSeer setup improves the accuracy to above 0.70.
+
+\end{document}

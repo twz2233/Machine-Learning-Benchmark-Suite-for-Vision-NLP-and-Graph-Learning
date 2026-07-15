@@ -1,10 +1,12 @@
 from local_code.base_class.method import method
+import random
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optim
 import matplotlib.pyplot as plt
 import os
+import numpy as np
 
 class GCN_Layer(nn.Module):
     def __init__(self, in_f, out_f):#initialize GCN layer with input and output dimensions
@@ -37,8 +39,12 @@ class Method_GCN(method):
     weight_decay = 5e-4
     hidden_dim = 16
     dropout = 0.5
+    random_seed = 2
 
     def run(self):
+        random.seed(self.random_seed)
+        np.random.seed(self.random_seed)
+        torch.manual_seed(self.random_seed)
 
         # Load data
         features = self.data['graph']['X']

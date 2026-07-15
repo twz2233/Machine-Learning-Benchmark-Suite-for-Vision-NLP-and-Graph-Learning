@@ -7,10 +7,14 @@ __MACOSX/
 __pycache__/
 *.py[cod]
 *$py.class
+.venv/
+.env
+.matplotlib/
 
 # Course datasets and large archives (do not track raw data)
 **/data/stage_2_data/*.csv
 **/data/stage_4_data/
+**/data/stage_5_data/
 *.zip
 
 stage_4_data/stage_4_data/
